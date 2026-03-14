@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free GST Invoice · 3 pages + Donation QR</title>
+    <!-- html2pdf + jszip + filesaver -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        body {
+            background: #e9ecf1;
+            padding: 24px 20px;
+            position: relative;
+        }
+        .app-wrapper {
+            display: flex;
+            gap: 28px;
+            max-width: 1600px;
+            margin: 0 auto 30px;
+            align-items: flex-start;
+        }
+        .form-panel {
+            flex: 1.1;
+            background: #ffffffd9;
+            padding: 22px 20px;
+            border-radius: 24px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .preview-panel {
+            flex: 1.5;
+            background: white;
+            border-radius: 24px;
+            padding: 0;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        h2 {
+            font-size: 1.6rem;
+            margin: 0 0 1.2rem 0;
+            border-bottom: 3px solid #1e2f3f;
+            padding-bottom: 6px;
+            color: #0b1a26;
+        }
+        .invoice-form fieldset {
+            border: 2px solid #3e5a6c;
+            padding: 16px 18px;
+            margin-bottom: 22px;
+            border-radius: 18px;
+            background: #fefefe;
+        }
+        .invoice-form legend {
+            font-weight: 800;
+            background: #1e2f3f;
+            color: white;
+            padding: 6px 20px;
+            border-radius: 40px;
+            font-size: 0.95rem;
+            border: 1px solid black;
+        }
+        .invoice-form label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 700;
+            margin: 12px 0 4px;
+            color: #0b1a26;
+        }
+        .invoice-form input {
+            width: 100%;
+            padding: 9px 14px;
+            border: 2px solid #8a9aa8;
+            border-radius: 14px;
+            font-size: 0.95rem;
+            background: white;
+            font-weight: 500;
+        }
+        .row2, .row3 {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .row2 label, .row3 label { flex: 1 1 0; }
+        .product-editor {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75rem;
+            background: white;
+            border: 2px solid #1e2f3f;
+        }
+        .product-editor th {
+            background: #1e2f3f;
+            color: white;
+            padding: 8px 2px;
+            text-align: center;
+            font-weight: 800;
+            border: 1px solid black;
+        }
+        .product-editor td {
+            border: 1px solid #2f4a5e;
+            padding: 4px;
+        }
+        .product-editor input {
+            width: 100%;
+            border: none;
+            padding: 6px 4px;
+            font-size: 0.75rem;
+            background: transparent;
+            text-align: right;
+        }
+        .editor-actions {
+            display: flex;
+            gap: 15px;
+            margin: 15px 0 10px;
+        }
+        button {
+            background: #1e2f3f;
+            color: white;
+            border: 2px solid #0f1a24;
+            padding: 9px 22px;
+            border-radius: 50px;
+            font-weight: 800;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        button:hover { background: #0f1f2c; }
+        button:disabled {
+            background: #7c94a3;
+            border-color: #4d6575;
+            cursor: default;
+        }
+        .form-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin: 25px 0 10px;
+        }
+        .invoice-page {
+            background: white;
+            border: 3px solid #111;
+            padding: 10px 10px 5px 10px;
+            font-size: 11px;
+            line-height: 1.25;
+            color: black;
+            width: 100%;
+            margin: 0 0 16px 0;
+            page-break-after: always;
+        }
+        .copy-badge {
+            display: inline-block;
+            font-weight: 900;
+            font-size: 14px;
+            border: 2px solid black;
+            padding: 2px 12px;
+            background: #f0f3fa;
+            margin-bottom: 6px;
+        }
+        .invoice-header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 3px solid #111;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+        .company-details .company { font-size: 15px; font-weight: 900; }
+        .party-row {
+            display: flex;
+            gap: 16px;
+            border: 2px solid #000;
+            padding: 6px 6px;
+            margin: 6px 0;
+        }
+        .party-box { flex: 1; }
+        .invoice-meta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 4px 8px;
+            border: 2px solid #222;
+            padding: 6px;
+            margin: 6px 0;
+        }
+        table.invoice-items {
+            width: 100%;
+            border-collapse: collapse;
+            border: 3px solid #111;
+            margin: 8px 0;
+        }
+        table.invoice-items th {
+            background: #d1d9e0;
+            border: 2px solid #111;
+            padding: 4px 2px;
+            font-weight: 800;
+        }
+        table.invoice-items td {
+            border: 2px solid #333;
+            padding: 3px 2px;
+            text-align: right;
+        }
+        .tax-summary {
+            display: flex;
+            justify-content: flex-end;
+            margin: 4px 0;
+        }
+        .tax-table {
+            width: 270px;
+            border-collapse: collapse;
+            border: 2px solid #000;
+        }
+        .tax-table td {
+            border: 2px solid #000;
+            padding: 4px 6px;
+            font-weight: 600;
+        }
+        .amount-words {
+            border-top: 3px double #111;
+            margin: 6px 0 4px;
+            padding: 4px 2px;
+            font-weight: 700;
+        }
+        .bank-details {
+            font-size: 10px;
+            margin: 5px 0;
+            border: 1px solid #555;
+            padding: 4px;
+        }
+        .signature {
+            text-align: right;
+            margin-top: 8px;
+            border-top: 2px dashed #333;
+            padding-top: 6px;
+        }
+        .invoice-footer-text {
+            margin-top: 8px;
+            font-size: 9px;
+            text-align: center;
+            border-top: 2px solid #444;
+            padding-top: 4px;
+        }
+        .site-footer {
+            text-align: center;
+            padding: 18px;
+            color: #1e2f3f;
+            font-weight: 700;
+            border-top: 3px solid #3b5567;
+            background: #dee5ed;
+            border-radius: 60px;
+        }
+        /* QR Popup styles */
+        .qr-popup {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+        .qr-popup.active {
+            display: flex;
+        }
+        .qr-card {
+            background: white;
+            padding: 30px 25px 25px 25px;
+            border-radius: 30px;
+            border: 4px solid #1e2f3f;
+            max-width: 400px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        .qr-close {
+            position: absolute;
+            top: 12px;
+            right: 18px;
+            font-size: 28px;
+            font-weight: 900;
+            cursor: pointer;
+            color: #1e2f3f;
+            background: #f0f0f0;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #1e2f3f;
+        }
+        .qr-close:hover {
+            background: #1e2f3f;
+            color: white;
+        }
+        .qr-image {
+            width: 220px;
+            height: 220px;
+            margin: 15px auto;
+            background: #f8f8f8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px dashed #1e2f3f;
+        }
+        .qr-image img {
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .qr-note {
+            font-size: 1.2rem;
+            font-weight: 800;
+            margin: 15px 0 10px;
+            color: #0b1a26;
+        }
+        .qr-subnote {
+            font-size: 0.9rem;
+            color: #2f4a5e;
+            margin-bottom: 10px;
+        }
+        .qr-upi {
+            background: #f0f3fa;
+            padding: 10px;
+            border-radius: 40px;
+            font-weight: 700;
+            border: 1px solid #1e2f3f;
+        }
+        .btn-outline {
+            background: white;
+            color: #1e2f3f;
+            border: 2px solid #1e2f3f;
+            margin-top: 15px;
+        }
+        .btn-outline:hover {
+            background: #1e2f3f;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<!-- QR POPUP (donation) -->
+<div id="qrPopup" class="qr-popup">
+    <div class="qr-card">
+        <div class="qr-close" id="closeQrBtn">&times;</div>
+        <div class="qr-note">🙏 Support this tool</div>
+        <div class="qr-subnote">Please donate ₹10 (optional)</div>
+        <div class="qr-image">
+            <img src="qr-image.jpeg">
+        </div>
+        <div class="qr-upi">UPI ID: 7678636066@superyes</div>
+        <div class="qr-subnote" style="margin-top:8px;">Scan with any UPI app</div>
+        <button class="btn-outline" id="continueFreeBtn">Continue with free download</button>
+    </div>
+</div>
+
+<div class="app-wrapper">
+    <!-- LEFT FORM – completely blank, no shadows, for any user -->
+    <div class="form-panel">
+        <h2>📋 FILL YOUR COMPANY DETAILS</h2>
+        <form id="invoiceForm">
+            <fieldset><legend>🏢 YOUR COMPANY</legend>
+                <label>Company Name <input type="text" id="companyName" value="" placeholder="e.g. Your Business"></label>
+                <label>Address <input type="text" id="companyAddr" value="" placeholder="Full address"></label>
+                <label>Phone <input type="text" id="companyPhone" value="" placeholder="Phone number"></label>
+                <label>GSTIN <input type="text" id="companyGst" value="" placeholder="GST (optional)"></label>
+                <label>Email <input type="email" id="companyEmail" value="" placeholder="Email"></label>
+                <label>Website <input type="text" id="companyWebsite" value="" placeholder="Website"></label>
+            </fieldset>
+            <fieldset><legend>🏦 YOUR BANK DETAILS</legend>
+                <label>Bank Name <input type="text" id="bankName" value="" placeholder="Bank name"></label>
+                <div class="row3">
+                    <label>Account No. <input type="text" id="bankAccount" value="" placeholder="A/c number"></label>
+                    <label>IFSC Code <input type="text" id="bankIfsc" value="" placeholder="IFSC"></label>
+                </div>
+            </fieldset>
+            <fieldset><legend>📦 CONSIGNEE (ship to)</legend>
+                <label>Name <input type="text" id="consigneeName" value="" placeholder="Consignee name"></label>
+                <label>Address <input type="text" id="consigneeAddr" value="" placeholder="Address"></label>
+                <label>GSTIN <input type="text" id="consigneeGst" value="" placeholder="GST"></label>
+                <label>State <input type="text" id="consigneeState" value="" placeholder="State"></label>
+            </fieldset>
+            <fieldset><legend>🧾 BUYER (bill to)</legend>
+                <label>Name <input type="text" id="buyerName" value="" placeholder="Buyer name"></label>
+                <label>Address <input type="text" id="buyerAddr" value="" placeholder="Address"></label>
+                <label>GSTIN <input type="text" id="buyerGst" value="" placeholder="GST"></label>
+                <label>State <input type="text" id="buyerState" value="" placeholder="State"></label>
+            </fieldset>
+            <fieldset><legend>📄 INVOICE DETAILS</legend>
+                <div class="row2"><label>Invoice No. <input type="text" id="invNo" value="" placeholder="INV-001"></label><label>Date <input type="text" id="invDate" value="" placeholder="DD-MMM-YY"></label></div>
+                <div class="row2"><label>Delivery Note <input type="text" id="deliveryNote" value="" placeholder=""></label><label>Ref. No. & Date <input type="text" id="refNo" value="" placeholder=""></label></div>
+                <div class="row2"><label>Buyer Order No. <input type="text" id="buyerOrderNo" value="" placeholder=""></label><label>Dispatch Doc <input type="text" id="dispatchDoc" value="Na" placeholder="Na"></label></div>
+                <div class="row2"><label>Mode / Terms <input type="text" id="paymentTerms" value="" placeholder=""></label><label>Destination <input type="text" id="destination" value="" placeholder=""></label></div>
+            </fieldset>
+            <fieldset><legend>📋 PRODUCTS (max 7)</legend>
+                <table class="product-editor" id="productEditor">
+                    <thead><tr><th>#</th><th>Description</th><th>HSN</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Disc%</th><th>Amount</th></tr></thead>
+                    <tbody id="editorRows"></tbody>
+                </table>
+                <div class="editor-actions">
+                    <button type="button" id="addRowBtn">➕ Add row</button>
+                    <button type="button" id="removeRowBtn">✖ Remove last</button>
+                </div>
+                <small style="color:#b94a48;">Keep ≤7 rows for single page</small>
+            </fieldset>
+            <div class="form-actions">
+                <button type="button" id="generatePreviewBtn">⚡ PREVIEW (3 pages)</button>
+                <button type="button" id="downloadAllBtn" disabled>📦 DOWNLOAD ALL 3 PDFs (ZIP)</button>
+                <button type="button" id="clearFormBtn">🗑 CLEAR ALL</button>
+            </div>
+            <p style="margin-top:10px; font-size:0.9rem;">❤️ Please consider a ₹10 donation – popup will appear on download</p>
+        </form>
+    </div>
+    <div class="preview-panel">
+        <h2>⚡ 3‑PAGE PREVIEW</h2>
+        <div id="invoicePreview" style="padding:0; margin:0;"></div>
+    </div>
+</div>
+<footer class="site-footer">
+    This tool is generated by Himanshu Singh Chandra. All rights reserved.
+</footer>
+
+<script>
+    (function() {
+        // DOM elements
+        const previewDiv = document.getElementById('invoicePreview');
+        const generateBtn = document.getElementById('generatePreviewBtn');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        const clearBtn = document.getElementById('clearFormBtn');
+        const addRowBtn = document.getElementById('addRowBtn');
+        const removeRowBtn = document.getElementById('removeRowBtn');
+        const editorTbody = document.getElementById('editorRows');
+
+        // QR popup elements
+        const qrPopup = document.getElementById('qrPopup');
+        const closeQrBtn = document.getElementById('closeQrBtn');
+        const continueFreeBtn = document.getElementById('continueFreeBtn');
+
+        let productRows = [];
+
+        function createEmptyRow() {
+            return { desc: '', hsn: '', qty: '', unit: '', rate: '', disc: '', amount: '0.00' };
+        }
+
+        function renderEditor() {
+            editorTbody.innerHTML = '';
+            if (productRows.length === 0) productRows = [createEmptyRow()];
+            productRows.forEach((row, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${i+1}</td>
+                    <td><input type="text" class="descInput" value="${row.desc.replace(/"/g, '&quot;')}" placeholder="Description"></td>
+                    <td><input type="text" class="hsnInput" value="${row.hsn}" placeholder="HSN"></td>
+                    <td><input type="number" class="qtyInput" value="${row.qty}" step="any" placeholder="0"></td>
+                    <td><input type="text" class="unitInput" value="${row.unit}" placeholder="Unit"></td>
+                    <td><input type="number" class="rateInput" value="${row.rate}" step="any" placeholder="0"></td>
+                    <td><input type="number" class="discInput" value="${row.disc}" step="any" placeholder="0"></td>
+                    <td><input type="number" class="amountInput" value="${row.amount}" readonly style="background:#f0f3f8;"></td>
+                `;
+                editorTbody.appendChild(tr);
+            });
+            attachEditorListeners();
+        }
+
+        function attachEditorListeners() {
+            document.querySelectorAll('.descInput, .hsnInput, .qtyInput, .unitInput, .rateInput, .discInput').forEach(inp => {
+                inp.addEventListener('input', updateRowsFromEditor);
+            });
+        }
+
+        function updateRowsFromEditor() {
+            const rows = document.querySelectorAll('#editorRows tr');
+            productRows = [];
+            rows.forEach(tr => {
+                const desc = tr.querySelector('.descInput')?.value || '';
+                const hsn = tr.querySelector('.hsnInput')?.value || '';
+                const qty = parseFloat(tr.querySelector('.qtyInput')?.value) || 0;
+                const unit = tr.querySelector('.unitInput')?.value || '';
+                const rate = parseFloat(tr.querySelector('.rateInput')?.value) || 0;
+                const disc = parseFloat(tr.querySelector('.discInput')?.value) || 0;
+                let amount = qty * rate * (1 - disc/100);
+                if (isNaN(amount)) amount = 0;
+                tr.querySelector('.amountInput').value = amount.toFixed(2);
+                productRows.push({ desc, hsn, qty, unit, rate, disc, amount: amount.toFixed(2) });
+            });
+        }
+
+        productRows = [createEmptyRow()];
+        renderEditor();
+
+        addRowBtn.addEventListener('click', () => {
+            if (productRows.length < 7) {
+                productRows.push(createEmptyRow());
+                renderEditor();
+            } else alert('Maximum 7 rows to keep one page');
+        });
+        removeRowBtn.addEventListener('click', () => {
+            if (productRows.length > 1) {
+                productRows.pop();
+                renderEditor();
+            } else alert('Keep at least one row');
+        });
+
+        function getFormData() {
+            return {
+                companyName: document.getElementById('companyName').value,
+                companyAddr: document.getElementById('companyAddr').value,
+                companyPhone: document.getElementById('companyPhone').value,
+                companyGst: document.getElementById('companyGst').value,
+                companyEmail: document.getElementById('companyEmail').value,
+                companyWebsite: document.getElementById('companyWebsite').value,
+                bankName: document.getElementById('bankName').value,
+                bankAccount: document.getElementById('bankAccount').value,
+                bankIfsc: document.getElementById('bankIfsc').value,
+                consigneeName: document.getElementById('consigneeName').value,
+                consigneeAddr: document.getElementById('consigneeAddr').value,
+                consigneeGst: document.getElementById('consigneeGst').value,
+                consigneeState: document.getElementById('consigneeState').value,
+                buyerName: document.getElementById('buyerName').value,
+                buyerAddr: document.getElementById('buyerAddr').value,
+                buyerGst: document.getElementById('buyerGst').value,
+                buyerState: document.getElementById('buyerState').value,
+                invNo: document.getElementById('invNo').value,
+                invDate: document.getElementById('invDate').value,
+                deliveryNote: document.getElementById('deliveryNote').value,
+                refNo: document.getElementById('refNo').value,
+                buyerOrderNo: document.getElementById('buyerOrderNo').value,
+                dispatchDoc: document.getElementById('dispatchDoc').value,
+                paymentTerms: document.getElementById('paymentTerms').value,
+                destination: document.getElementById('destination').value,
+            };
+        }
+
+        function numberToWords(n) {
+            if (n === 0) return 'Zero Only';
+            const ones = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'];
+            const teens = ['Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+            const tens = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+            function convertBelowThousand(num) {
+                if (num === 0) return '';
+                if (num < 10) return ones[num];
+                if (num < 20) return teens[num-10];
+                if (num < 100) return tens[Math.floor(num/10)] + (num%10!==0 ? ' ' + ones[num%10] : '');
+                return ones[Math.floor(num/100)] + ' Hundred' + (num%100!==0 ? ' ' + convertBelowThousand(num%100) : '');
+            }
+            let num = Math.round(n);
+            let result = '';
+            if (num >= 100000) {
+                result += convertBelowThousand(Math.floor(num/100000)) + ' Lakh ';
+                num %= 100000;
+            }
+            if (num >= 1000) {
+                result += convertBelowThousand(Math.floor(num/1000)) + ' Thousand ';
+                num %= 1000;
+            }
+            if (num > 0) result += convertBelowThousand(num);
+            return result.trim() + ' Only';
+        }
+
+        function generateInvoiceHTML(copyLabel) {
+            updateRowsFromEditor();
+            const d = getFormData();
+            let subtotal = 0;
+            productRows.forEach(r => subtotal += parseFloat(r.amount) || 0);
+            const cgst = subtotal * 0.09;
+            const sgst = subtotal * 0.09;
+            const totalTax = cgst + sgst;
+            const grandTotal = subtotal + totalTax;
+
+            let html = `<div class="invoice-page">`;
+            html += `<div class="copy-badge">${copyLabel}</div>`;
+            html += `<div class="invoice-header"><div class="company-details"><span class="company">${d.companyName || '________'}</span><br>${d.companyAddr || ''}<br>Phone: ${d.companyPhone || ''}<br>GST: ${d.companyGst || '—'}`;
+            if (d.companyEmail) html += `<br>Email: ${d.companyEmail}`;
+            if (d.companyWebsite) html += `<br>Web: ${d.companyWebsite}`;
+            html += `</div><div style="text-align:right;"><b>Invoice No.</b> ${d.invNo || '______'}<br><b>Dated:</b> ${d.invDate || ''}<br></div></div>`;
+
+            html += `<div class="party-row"><div class="party-box"><b>Consignee (Ship to)</b><br>${d.consigneeName || ''}<br>${d.consigneeAddr || ''}<br>GST: ${d.consigneeGst || ''}<br>State: ${d.consigneeState || ''}</div>`;
+            html += `<div class="party-box"><b>Buyer (Bill to)</b><br>${d.buyerName || ''}<br>${d.buyerAddr || ''}<br>GST: ${d.buyerGst || ''}<br>State: ${d.buyerState || ''}</div></div>`;
+
+            html += `<div class="invoice-meta-grid"><span><b>Delivery Note:</b> ${d.deliveryNote || ''}</span><span><b>Ref. No & Date:</b> ${d.refNo || ''}</span><span><b>Buyer Order No:</b> ${d.buyerOrderNo || ''}</span>`;
+            html += `<span><b>Dispatch Doc:</b> ${d.dispatchDoc || 'Na'}</span><span><b>Mode/Terms:</b> ${d.paymentTerms || ''}</span><span><b>Destination:</b> ${d.destination || ''}</span></div>`;
+
+            html += `<table class="invoice-items"><tr><th>Sl No.</th><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Disc%</th><th>Amount</th></tr>`;
+            productRows.forEach((r, idx) => {
+                html += `<tr><td>${idx+1}</td><td style="text-align:left;">${r.desc || '—'}</td><td>${r.hsn || ''}</td><td>${r.qty || ''}</td><td>${r.unit || ''}</td><td>${parseFloat(r.rate || 0).toFixed(2)}</td><td>${r.disc || ''}</td><td>${parseFloat(r.amount || 0).toFixed(2)}</td></tr>`;
+            });
+            html += `</table>`;
+
+            html += `<div class="tax-summary"><table class="tax-table"><tr><td>Taxable Value</td><td>${subtotal.toFixed(2)}</td></tr>`;
+            html += `<tr><td>CGST 9%</td><td>${cgst.toFixed(2)}</td></tr><tr><td>SGST 9%</td><td>${sgst.toFixed(2)}</td></tr>`;
+            html += `<tr><td><b>Total Tax</b></td><td>${totalTax.toFixed(2)}</td></tr>`;
+            html += `<tr><td><b>Grand Total</b></td><td>${grandTotal.toFixed(2)}</td></tr></table></div>`;
+
+            html += `<div class="amount-words"><b>Amount (in words):</b> ${numberToWords(grandTotal)}</div>`;
+
+            let bankText = 'Bank: ';
+            if (d.bankName || d.bankAccount || d.bankIfsc) {
+                bankText += `${d.bankName || ''}  A/c: ${d.bankAccount || ''}  IFSC: ${d.bankIfsc || ''}`;
+            } else {
+                bankText += '(enter bank details)';
+            }
+            html += `<div class="bank-details"><b>${bankText}</b></div>`;
+            html += `<div><i>Declaration:</i> We declare that the particulars are true.</div>`;
+            html += `<div class="signature">for ${d.companyName || '__________'}<br>Authorised Signatory</div>`;
+            html += `<div class="invoice-footer-text">Computer Generated · Downloaded by user.</div>`;
+            html += `</div>`;
+            return html;
+        }
+
+        function renderPreview() {
+            const copies = ['ORIGINAL FOR RECIPIENT', 'DUPLICATE FOR SUPPLIER', 'EXTRA COPY (TAX)'];
+            let fullHtml = `<div class="invoice-copies-container">`;
+            copies.forEach(label => { fullHtml += generateInvoiceHTML(label); });
+            fullHtml += `</div>`;
+            previewDiv.innerHTML = fullHtml;
+            downloadAllBtn.disabled = false;
+        }
+
+        generateBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            renderPreview();
+        });
+
+        // Download with QR popup
+        downloadAllBtn.addEventListener('click', async (e) => {
+            e.preventDefault();
+            // Show QR popup first
+            qrPopup.classList.add('active');
+        });
+
+        // Close popup and continue download
+        continueFreeBtn.addEventListener('click', async () => {
+            qrPopup.classList.remove('active');
+            // Proceed with download
+            const container = document.querySelector('.invoice-copies-container');
+            if (!container) return;
+
+            const pages = container.querySelectorAll('.invoice-page');
+            if (pages.length !== 3) return;
+
+            const zip = new JSZip();
+            const labels = ['Original', 'Duplicate', 'ExtraCopy'];
+            const invNum = document.getElementById('invNo').value || 'draft';
+
+            for (let i = 0; i < pages.length; i++) {
+                const pageDiv = pages[i].cloneNode(true);
+                const wrapper = document.createElement('div');
+                wrapper.style.background = 'white';
+                wrapper.style.padding = '0';
+                wrapper.appendChild(pageDiv);
+
+                const opt = { margin: [0.2, 0.3, 0.2, 0.3], filename: 'temp.pdf', image: { type: 'jpeg', quality: 1 }, html2canvas: { scale: 2.8 }, jsPDF: { unit: 'in', format: 'A4' } };
+                try {
+                    const pdfBlob = await html2pdf().set(opt).from(wrapper).output('blob');
+                    zip.file(`Invoice_${invNum}_${labels[i]}.pdf`, pdfBlob);
+                } catch (err) {
+                    alert('Error generating PDF for ' + labels[i]);
+                }
+            }
+
+            zip.generateAsync({ type: 'blob' }).then((content) => {
+                saveAs(content, `Invoices_${invNum}.zip`);
+            });
+        });
+
+        closeQrBtn.addEventListener('click', () => {
+            qrPopup.classList.remove('active');
+        });
+
+        // Click outside to close? optional: but we keep only close button
+
+        clearBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            document.getElementById('companyName').value = '';
+            document.getElementById('companyAddr').value = '';
+            document.getElementById('companyPhone').value = '';
+            document.getElementById('companyGst').value = '';
+            document.getElementById('companyEmail').value = '';
+            document.getElementById('companyWebsite').value = '';
+            document.getElementById('bankName').value = '';
+            document.getElementById('bankAccount').value = '';
+            document.getElementById('bankIfsc').value = '';
+            document.getElementById('consigneeName').value = '';
+            document.getElementById('consigneeAddr').value = '';
+            document.getElementById('consigneeGst').value = '';
+            document.getElementById('consigneeState').value = '';
+            document.getElementById('buyerName').value = '';
+            document.getElementById('buyerAddr').value = '';
+            document.getElementById('buyerGst').value = '';
+            document.getElementById('buyerState').value = '';
+            document.getElementById('invNo').value = '';
+            document.getElementById('invDate').value = '';
+            document.getElementById('deliveryNote').value = '';
+            document.getElementById('refNo').value = '';
+            document.getElementById('buyerOrderNo').value = '';
+            document.getElementById('dispatchDoc').value = 'Na';
+            document.getElementById('paymentTerms').value = '';
+            document.getElementById('destination').value = '';
+            productRows = [createEmptyRow()];
+            renderEditor();
+            previewDiv.innerHTML = `<div class="invoice-page" style="padding:40px; text-align:center;">⬅ Fill form and preview</div>`;
+            downloadAllBtn.disabled = true;
+        });
+
+        previewDiv.innerHTML = `<div class="invoice-page" style="padding:40px; text-align:center;">⬅ Fill form and preview</div>`;
+        downloadAllBtn.disabled = true;
+    })();
+</script>
+</body>
+</html>
